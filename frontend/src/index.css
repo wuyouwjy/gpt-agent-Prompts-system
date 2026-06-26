@@ -1,0 +1,66 @@
+/* ─── 科研平台全局样式 ─── */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: #f8fafc;
+  color: #1e293b;
+}
+
+/* ─── 滚动条 ─── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+/* ─── 代码块 ─── */
+pre, code {
+  font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+}
+
+/* ─── 链接 ─── */
+a { text-decoration: none; color: inherit; }
+
+/* ─── 侧边栏菜单 hover 优化 ─── */
+.ant-menu-dark .ant-menu-item:hover {
+  background: rgba(99, 102, 241, 0.1) !important;
+}
+
+/* ─── Card 悬停 ─── */
+.ant-card-bordered:hover {
+  border-color: #c7d2fe !important;
+}
+
+/* ─── 统计卡片渐变 ─── */
+.stat-card-gradient {
+  border-radius: 12px !important;
+  border: 1px solid #e8ecf1 !important;
+  transition: all 0.25s ease;
+}
+.stat-card-gradient:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(0,0,0,0.06) !important;
+}
+
+/* ─── 页面标题样式 ─── */
+.page-header {
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e8ecf1;
+}
+
+/* ─── 筛选栏 ─── */
+.filter-bar {
+  background: #fff;
+  border-radius: 10px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  border: 1px solid #e8ecf1;
+}
