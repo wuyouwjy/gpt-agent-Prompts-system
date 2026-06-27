@@ -101,7 +101,7 @@ function AppLayout() {
             支持模型
           </Text>
           <Space size={[4, 4]} wrap>
-            {['GPT-4o', 'Claude 4', 'DeepSeek', 'Gemini'].map((m) => (
+            {['GPT-4o', 'Claude 4', 'DeepSeek', 'Gemini', '豆包', '通义千问', '文心一言', 'Kimi'].map((m) => (
               <span key={m} style={{
                 padding: '2px 8px', borderRadius: 4,
                 background: 'rgba(99,102,241,0.15)',

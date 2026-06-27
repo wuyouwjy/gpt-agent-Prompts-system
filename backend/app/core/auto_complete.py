@@ -1,4 +1,5 @@
-"""Prompt 自动补全引擎 — 根据用户输入智能推荐"""
+"""Prompt 自动补全引擎 — 根据用户输入智能推荐（词典优先，LLM兜底）"""
+import asyncio
 from typing import Dict, List, Optional
 
 
@@ -38,14 +39,31 @@ MODEL_OUTPUT_STYLE_MAP: Dict[str, str] = {
     "Gemini": "使用简洁指令化格式，直接高效地完成任务",
 }
 
+# ─── LLM 兜底提示词（自定义角色/任务时调用 DeepSeek 生成建议） ───
+AUTO_COMPLETE_CONTEXT_SYSTEM = """你是一个专业的Prompt工程助手。根据用户提供的自定义角色描述，生成一段简洁的背景上下文（Context）。
+
+要求：
+- 只输出背景描述文本，不要任何解释或前缀
+- 控制在2-3句话，50字以内
+- 使用中文
+- 聚焦该角色的典型工作环境、常用工具和核心场景"""
+
+AUTO_COMPLETE_CONSTRAINT_SYSTEM = """你是一个专业的Prompt工程助手。根据用户提供的任务描述，生成一套简洁的约束规则（Constraints）。
+
+要求：
+- 只输出约束规则，每条一行用"- "开头
+- 控制在3-5条规则
+- 使用中文
+- 聚焦该任务的常见质量要求、格式规范和限制条件"""
+
 
 def get_context_suggestion(role: str) -> str:
-    """根据角色推荐上下文"""
+    """根据角色推荐上下文（同步版，仅词典查询）"""
     return ROLE_CONTEXT_MAP.get(role, "")
 
 
 def get_constraint_suggestion(task: str) -> str:
-    """根据任务关键词推荐约束"""
+    """根据任务关键词推荐约束（同步版，仅词典查询）"""
     for keyword, constraint in TASK_CONSTRAINT_MAP.items():
         if keyword in task:
             return constraint
@@ -62,11 +80,80 @@ def get_output_style_suggestion(model: str) -> str:
 
 def get_all_suggestions(role: str, task: str, model: str) -> Dict[str, str]:
     """
-    综合自动补全建议
+    综合自动补全建议（同步版）
     返回: {context_suggestion, constraint_suggestion, output_style_suggestion}
     """
     return {
         "context_suggestion": get_context_suggestion(role),
         "constraint_suggestion": get_constraint_suggestion(task),
         "output_style_suggestion": get_output_style_suggestion(model),
+    }
+
+
+async def get_context_suggestion_async(role: str) -> str:
+    """根据角色推荐上下文（异步版，词典优先，LLM兜底）"""
+    # 先查词典
+    result = ROLE_CONTEXT_MAP.get(role, "")
+    if result:
+        return result
+    # 词典未命中，调用 DeepSeek 生成自定义建议
+    try:
+        from app.core.llm_client import get_client, DEEPSEEK_MODEL
+        client = get_client()
+        response = await asyncio.to_thread(
+            lambda: client.chat.completions.create(
+                model=DEEPSEEK_MODEL,
+                messages=[
+                    {"role": "system", "content": AUTO_COMPLETE_CONTEXT_SYSTEM},
+                    {"role": "user", "content": f"角色：{role}"},
+                ],
+                temperature=0.3,
+                max_tokens=150,
+            )
+        )
+        return response.choices[0].message.content.strip()
+    except Exception as e:
+        print(f"[WARN] LLM自动补全背景失败: {e}")
+        return ""
+
+
+async def get_constraint_suggestion_async(task: str) -> str:
+    """根据任务推荐约束（异步版，词典优先，LLM兜底）"""
+    # 先查词典（关键词匹配）
+    for keyword, constraint in TASK_CONSTRAINT_MAP.items():
+        if keyword in task:
+            return constraint
+    # 词典未命中，调用 DeepSeek 生成自定义建议
+    try:
+        from app.core.llm_client import get_client, DEEPSEEK_MODEL
+        client = get_client()
+        response = await asyncio.to_thread(
+            lambda: client.chat.completions.create(
+                model=DEEPSEEK_MODEL,
+                messages=[
+                    {"role": "system", "content": AUTO_COMPLETE_CONSTRAINT_SYSTEM},
+                    {"role": "user", "content": f"任务：{task}"},
+                ],
+                temperature=0.3,
+                max_tokens=150,
+            )
+        )
+        return response.choices[0].message.content.strip()
+    except Exception as e:
+        print(f"[WARN] LLM自动补全规则失败: {e}")
+        return ""
+
+
+async def get_all_suggestions_async(role: str, task: str, model: str) -> Dict[str, str]:
+    """
+    综合自动补全建议（异步版，支持LLM兜底）
+    返回: {context_suggestion, constraint_suggestion, output_style_suggestion}
+    """
+    context_suggestion = await get_context_suggestion_async(role) if role else ""
+    constraint_suggestion = await get_constraint_suggestion_async(task) if task else ""
+    output_style = get_output_style_suggestion(model) if model else ""
+    return {
+        "context_suggestion": context_suggestion,
+        "constraint_suggestion": constraint_suggestion,
+        "output_style_suggestion": output_style,
     }

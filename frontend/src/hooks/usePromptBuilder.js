@@ -63,10 +63,13 @@ export function usePromptBuilder() {
       const result = await autoComplete(formData);
       const suggestions = result.suggestions || {};
 
-      // 只在字段为空时才自动填充
+      // 只在字段为空时才自动填充（支持自定义执行目标/角色下的智能补全）
       const updates = {};
       if (!formData.context && suggestions.context_suggestion) {
         updates.context = suggestions.context_suggestion;
+      }
+      if (!formData.task && suggestions.task_suggestion) {
+        updates.task = suggestions.task_suggestion;
       }
       if (!formData.constraints && suggestions.constraint_suggestion) {
         updates.constraints = suggestions.constraint_suggestion;
@@ -80,6 +83,46 @@ export function usePromptBuilder() {
       console.error('自动补全失败:', err);
     }
   }, [formData, updateFields]);
+
+  /** 自动补全背景 Context（根据角色 role 补全） */
+  const handleAutoCompleteContext = useCallback(async () => {
+    if (!formData.role) {
+      message.warning('请先填写"AI 扮演角色"字段');
+      return;
+    }
+    try {
+      const result = await autoComplete(formData);
+      const suggestion = result.suggestions?.context_suggestion;
+      if (suggestion) {
+        updateField('context', suggestion);
+        message.info('已根据角色智能补全背景');
+      } else {
+        message.info('未匹配到背景建议，请尝试调整角色描述');
+      }
+    } catch (err) {
+      console.error('自动补全背景失败:', err);
+    }
+  }, [formData, updateField]);
+
+  /** 自动补全规则 Constraints（根据任务 task 补全） */
+  const handleAutoCompleteConstraints = useCallback(async () => {
+    if (!formData.task) {
+      message.warning('请先填写"任务 Task"字段');
+      return;
+    }
+    try {
+      const result = await autoComplete(formData);
+      const suggestion = result.suggestions?.constraint_suggestion;
+      if (suggestion) {
+        updateField('constraints', suggestion);
+        message.info('已根据任务智能补全规则');
+      } else {
+        message.info('未匹配到规则建议，请尝试调整任务描述');
+      }
+    } catch (err) {
+      console.error('自动补全规则失败:', err);
+    }
+  }, [formData, updateField]);
 
   /** 重置表单 */
   const handleReset = useCallback(() => {
@@ -101,6 +144,8 @@ export function usePromptBuilder() {
     updateFields,
     handleGenerate,
     handleAutoComplete,
+    handleAutoCompleteContext,
+    handleAutoCompleteConstraints,
     handleReset,
   };
 }

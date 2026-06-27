@@ -23,6 +23,8 @@ export default function HomePromptBuilder() {
     updateField,
     handleGenerate,
     handleAutoComplete,
+    handleAutoCompleteContext,
+    handleAutoCompleteConstraints,
     handleReset,
   } = usePromptBuilder();
 
@@ -68,7 +70,7 @@ export default function HomePromptBuilder() {
               Prompt 实验工作台
             </Title>
             <Text style={{ fontSize: 13, color: '#64748b' }}>
-              结构化构建高质量 Prompt，自动适配 GPT / Claude / DeepSeek / Gemini 优化策略
+              结构化构建高质量 Prompt，自动适配 GPT / Claude / DeepSeek / Gemini / 豆包 / 通义千问 等优化策略
             </Text>
           </div>
         </Space>
@@ -111,6 +113,8 @@ export default function HomePromptBuilder() {
         onUpdateField={updateField}
         onGenerate={handleGenerateAndScroll}
         onAutoComplete={handleAutoComplete}
+        onAutoCompleteContext={handleAutoCompleteContext}
+        onAutoCompleteConstraints={handleAutoCompleteConstraints}
         onReset={handleReset}
         loading={loading}
         onCopy={handleCopy}

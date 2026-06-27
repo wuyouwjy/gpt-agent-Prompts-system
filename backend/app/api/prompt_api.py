@@ -5,7 +5,7 @@ from app.db.database import get_db
 from app.schemas.prompt import PromptGenerateRequest, PromptGenerateResponse, AutoCompleteRequest
 from app.schemas.history import HistoryCreate
 from app.core.prompt_engine import generate_prompt
-from app.core.auto_complete import get_all_suggestions
+from app.core.auto_complete import get_all_suggestions_async
 from app.services import history_service
 import json
 
@@ -65,7 +65,7 @@ async def auto_complete(request: AutoCompleteRequest):
     - 根据 task 关键词推荐 constraints
     - 根据 model 推荐输出风格
     """
-    suggestions = get_all_suggestions(
+    suggestions = await get_all_suggestions_async(
         role=request.role or "",
         task=request.task or "",
         model=request.model_target or "",

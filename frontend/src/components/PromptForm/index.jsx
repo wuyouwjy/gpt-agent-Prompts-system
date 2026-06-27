@@ -1,5 +1,5 @@
 /** Prompt 生成表单组件 — 科研平台风格 */
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Card, Form, Input, Select, Button, Space, Tooltip, Row, Col, Divider, Typography, Alert,
 } from 'antd';
@@ -18,8 +18,16 @@ const MODEL_OPTIONS = [
   { label: 'Claude 3.5 / Claude 4', value: 'Claude' },
   { label: 'DeepSeek Chat / Reasoner', value: 'DeepSeek' },
   { label: 'Gemini', value: 'Gemini' },
-  { label: '自定义模型', value: '自定义' },
+  { label: '豆包 (Doubao)', value: '豆包' },
+  { label: '通义千问 (Qwen)', value: '通义千问' },
+  { label: '文心一言 (ERNIE)', value: '文心一言' },
+  { label: 'Kimi (Moonshot)', value: 'Kimi' },
+  { label: '百川 (Baichuan)', value: '百川' },
+  { label: '自定义模型', value: '__custom__' },  // 选中后弹出输入框手动填写
 ];
+
+// 预设模型 value 列表（不含 __custom__），用于判断是否为自定义模式
+const PRESET_MODEL_VALUES = MODEL_OPTIONS.filter(o => o.value !== '__custom__').map(o => o.value);
 
 // ─── 预设角色选项 ───
 const ROLE_OPTIONS = [
@@ -49,31 +57,78 @@ export default function PromptForm({
   onUpdateField,
   onGenerate,
   onAutoComplete,
+  onAutoCompleteContext,
+  onAutoCompleteConstraints,
   onReset,
   loading,
   onCopy,
   generatedPrompt,
 }) {
-  // 自定义角色输入
-  const [customRole, setCustomRole] = useState('');
+  // ─── 自定义角色输入状态 ───
+  const [customRole, setCustomRole] = useState('');           // 自定义角色输入框的临时文本
+  const [isCustomRoleMode, setIsCustomRoleMode] = useState(false); // 是否处于"自定义角色"输入模式
+  // 判断当前角色值是否为用户手动输入的自定义角色（不在预设列表中）
   const isCustomRole = formData.role && !ROLE_OPTIONS.includes(formData.role);
+
+  // ─── 自定义模型输入状态 ───
+  const [customModel, setCustomModel] = useState('');         // 自定义模型输入框的临时文本
+  // 判断当前模型值是否为用户手动输入的自定义模型
+  const isCustomModel = formData.model_target && !PRESET_MODEL_VALUES.includes(formData.model_target);
+
+  // ─── 当外部（如重置按钮）修改 formData 时，同步清理自定义输入状态 ───
+  useEffect(() => {
+    // 模型变为预设值或清空时，清空自定义模型输入
+    if (!formData.model_target || PRESET_MODEL_VALUES.includes(formData.model_target)) {
+      setCustomModel('');
+    }
+    // 角色变为预设值或清空时，清空自定义角色输入并退出自定义模式
+    if (!formData.role || ROLE_OPTIONS.includes(formData.role)) {
+      setCustomRole('');
+      setIsCustomRoleMode(false);
+    }
+  }, [formData.model_target, formData.role]);
 
   /** 处理角色选择 */
   const handleRoleChange = (value) => {
     if (value === '__custom__') {
-      // 用户点了"自定义角色"选项，清空 role 让其输入
+      // 用户点击了"自定义角色"选项，进入自定义输入模式
+      setIsCustomRoleMode(true);
       onUpdateField('role', '');
       setCustomRole('');
     } else {
+      // 用户选择了预设角色，退出自定义模式
+      setIsCustomRoleMode(false);
       onUpdateField('role', value);
       setCustomRole('');
     }
   };
 
-  /** 自定义角色确认 */
+  /** 自定义角色输入确认（失焦时触发） */
   const handleCustomRoleBlur = () => {
-    if (customRole.trim()) {
-      onUpdateField('role', customRole.trim());
+    const trimmed = customRole.trim();
+    if (trimmed) {
+      onUpdateField('role', trimmed);
+    }
+  };
+
+  /** 处理模型选择 */
+  const handleModelChange = (value) => {
+    if (value === '__custom__') {
+      // 用户点击了"自定义模型"选项，进入自定义输入模式
+      onUpdateField('model_target', '');
+      setCustomModel('');
+    } else {
+      // 用户选择了预设模型
+      onUpdateField('model_target', value);
+      setCustomModel('');
+    }
+  };
+
+  /** 自定义模型输入确认（失焦时触发） */
+  const handleCustomModelBlur = () => {
+    const trimmed = customModel.trim();
+    if (trimmed) {
+      onUpdateField('model_target', trimmed);
     }
   };
 
@@ -140,13 +195,28 @@ export default function PromptForm({
               tooltip="选择目标模型以应用对应的Prompt优化策略"
               required
             >
+              {/* 模型选择：预设列表 + 自定义输入；空值或自定义值时高亮"自定义模型" */}
               <Select
-                value={formData.model_target}
-                onChange={(v) => onUpdateField('model_target', v)}
+                value={(!formData.model_target || isCustomModel) ? '__custom__' : formData.model_target}
+                onChange={handleModelChange}
                 options={MODEL_OPTIONS}
                 placeholder="选择目标大模型"
                 style={{ borderRadius: 8 }}
               />
+              {/* 自定义模型输入框：选中"自定义模型"或 model_target 不在预设列表时显示 */}
+              {(!formData.model_target || isCustomModel) && (
+                <Input
+                  placeholder="输入自定义模型名称，例如：Llama、Mistral、GroK..."
+                  value={customModel || (isCustomModel ? formData.model_target : '')}
+                  onChange={(e) => {
+                    setCustomModel(e.target.value);
+                    onUpdateField('model_target', e.target.value);
+                  }}
+                  onBlur={handleCustomModelBlur}
+                  style={{ borderRadius: 8, marginTop: 8 }}
+                  prefix={<EditOutlined style={{ color: '#94a3b8' }} />}
+                />
+              )}
             </Form.Item>
             <div style={{ marginTop: -12, marginBottom: 16 }}>
               <Text type="secondary" style={{ fontSize: 11 }}>
@@ -163,7 +233,7 @@ export default function PromptForm({
               <Row gutter={8}>
                 <Col flex="auto">
                   <Select
-                    value={isCustomRole ? '__custom__' : (formData.role || undefined)}
+                    value={isCustomRole || isCustomRoleMode ? '__custom__' : (formData.role || undefined)}
                     onChange={handleRoleChange}
                     options={[
                       ...ROLE_OPTIONS.map((r) => ({ label: r, value: r })),
@@ -177,7 +247,8 @@ export default function PromptForm({
                     }
                   />
                 </Col>
-                {(isCustomRole || (!formData.role && customRole !== '')) && (
+                {/* 自定义角色输入框：处于自定义模式或角色不在预设列表中时显示 */}
+                {(isCustomRoleMode || isCustomRole) && (
                   <Col flex="200px">
                     <Input
                       placeholder="输入自定义角色名称"
@@ -186,6 +257,7 @@ export default function PromptForm({
                         setCustomRole(e.target.value);
                         onUpdateField('role', e.target.value);
                       }}
+                      onBlur={handleCustomRoleBlur}
                       style={{ borderRadius: 8 }}
                       prefix={<EditOutlined style={{ color: '#94a3b8' }} />}
                     />
@@ -200,7 +272,18 @@ export default function PromptForm({
         <Row gutter={20}>
           <Col xs={24} md={12}>
             <Form.Item
-              label={<Space size={4}><Text strong style={{ fontSize: 13 }}>背景 Context</Text></Space>}
+              label={
+                <Space size={4}>
+                  <Text strong style={{ fontSize: 13 }}>背景 Context</Text>
+                  <Tooltip title="根据已填角色智能补全背景">
+                    <Button
+                      type="link" size="small" icon={<BulbOutlined />}
+                      onClick={(e) => { e.stopPropagation(); onAutoCompleteContext(); }}
+                      style={{ padding: 0, fontSize: 11, height: 20 }}
+                    >补全</Button>
+                  </Tooltip>
+                </Space>
+              }
               tooltip="补充任务上下文信息（可选，智能补全可自动推荐）"
             >
               <TextArea
@@ -237,7 +320,18 @@ export default function PromptForm({
         <Row gutter={20}>
           <Col xs={24} md={12}>
             <Form.Item
-              label={<Space size={4}><Text strong style={{ fontSize: 13 }}>规则 Constraints</Text></Space>}
+              label={
+                <Space size={4}>
+                  <Text strong style={{ fontSize: 13 }}>规则 Constraints</Text>
+                  <Tooltip title="根据已填任务智能补全规则">
+                    <Button
+                      type="link" size="small" icon={<BulbOutlined />}
+                      onClick={(e) => { e.stopPropagation(); onAutoCompleteConstraints(); }}
+                      style={{ padding: 0, fontSize: 11, height: 20 }}
+                    >补全</Button>
+                  </Tooltip>
+                </Space>
+              }
               tooltip="对AI输出的限制条件（可选，智能补全可自动推荐）"
             >
               <TextArea
